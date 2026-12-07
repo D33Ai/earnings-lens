@@ -1,0 +1,39 @@
+{
+  "financials": {
+    "company": "NVIDIA Corporation",
+    "ticker": "NVDA",
+    "currency": "USD",
+    "periodEnd": "2025-01-26",
+    "revenue": "130497",
+    "ebit": "81453",
+    "netIncome": "72880",
+    "depreciationAmortization": "1864",
+    "capitalExpenditures": "3236",
+    "operatingCashFlow": "64089",
+    "cashAndInvestments": "43210",
+    "totalDebt": "8463",
+    "dilutedShares": "24804",
+    "minorityInterest": "0",
+    "otherEquityClaims": "0",
+    "marketPrice": "120"
+  },
+  "assumptions": {
+    "revenueGrowth": [
+      "0.30",
+      "0.25",
+      "0.20",
+      "0.15",
+      "0.10"
+    ],
+    "operatingMargin": "0.55",
+    "taxRate": "0.18",
+    "daToRevenue": "0.015",
+    "capexToRevenue": "0.03",
+    "nwcToRevenue": "0.145",
+    "wacc": "0.11",
+    "terminalGrowth": "0.03",
+    "terminalRoic": "0.20",
+    "evEbitdaMultiple": "30",
+    "peMultiple": "35"
+  }
+}

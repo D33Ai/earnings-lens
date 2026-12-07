@@ -1,0 +1,39 @@
+{
+  "financials": {
+    "company": "Aster Systems",
+    "ticker": "ASTER",
+    "currency": "USD",
+    "periodEnd": "2025-12-31",
+    "revenue": "1240",
+    "ebit": "285.2",
+    "netIncome": "213.9",
+    "depreciationAmortization": "49.6",
+    "capitalExpenditures": "74.4",
+    "operatingCashFlow": "270",
+    "cashAndInvestments": "410",
+    "totalDebt": "180",
+    "dilutedShares": "100",
+    "minorityInterest": "0",
+    "otherEquityClaims": "0",
+    "marketPrice": "34.50"
+  },
+  "assumptions": {
+    "revenueGrowth": [
+      "0.18",
+      "0.16",
+      "0.13",
+      "0.10",
+      "0.07"
+    ],
+    "operatingMargin": "0.25",
+    "taxRate": "0.25",
+    "daToRevenue": "0.04",
+    "capexToRevenue": "0.06",
+    "nwcToRevenue": "0.12",
+    "wacc": "0.10",
+    "terminalGrowth": "0.025",
+    "terminalRoic": "0.15",
+    "evEbitdaMultiple": "18",
+    "peMultiple": "24"
+  }
+}

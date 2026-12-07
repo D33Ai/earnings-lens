@@ -1,0 +1,29 @@
+SYNTHETIC EDUCATIONAL DEMO — ASTER IS NOT A REAL ISSUER
+
+No audio recording is associated with the illustrative timestamps.
+
+
+
+Jordan Lee · Operator: Welcome to the fictional Aster Systems fiscal 2025 earnings call. This is an educational demonstration, not a recording of a public company. Our discussion includes forward-looking statements and assumptions that may not be realized. Maya Chen, our chief executive, and Alex Rivera, our chief financial officer, will review the year before taking questions.
+
+Maya Chen · CEO: Fiscal 2025 revenue was $1.24 billion, compared with $1.05 billion a year earlier. Enterprise customers expanded their use of our infrastructure monitoring and workflow products. Our strongest demand came from customers consolidating several tools onto one platform. That pattern supports our long-term opportunity, although it does not guarantee that every pilot converts into a paid deployment.
+
+Alex Rivera · CFO: Operating income was $285.2 million, representing a 23 percent operating margin. Net income was $213.9 million. Depreciation and amortization totaled $49.6 million, and cash purchases of property, equipment and intangible assets were $74.4 million. These are annual figures in U.S. dollars. We will reconcile the financial statements separately from any qualitative commentary.
+
+Alex Rivera · CFO: Operating cash flow was $270 million. We ended the year with $410 million of cash and marketable investments and $180 million of debt. Annual diluted weighted-average shares were 100 million. Operating cash flow less capital expenditures is a useful cash-generation check, but it is not automatically the same measure as unlevered free cash flow used in a discounted cash-flow model.
+
+Maya Chen · CEO: We expect revenue growth of 16 to 20 percent in fiscal 2026. That range assumes stable renewal behavior and no material deterioration in enterprise budgets. We are aiming for a 24 to 26 percent operating margin as support automation improves and infrastructure utilization rises. These targets remain management expectations, and they should not be treated as booked revenue or assured profitability.
+
+Sam Patel · Analyst: Can you separate the improvement in customer interest from actual signed commitments? Some software businesses describe a strong pipeline even when procurement takes longer. Are your largest customers moving faster, and how much of the outlook depends on contracts that have not yet been signed?
+
+Maya Chen · CEO: The number of active evaluations increased, but procurement cycles for large deployments extended from roughly 60 days to about 90 days. Several customers are asking for additional security reviews before signing. Our pipeline includes nonbinding opportunities, so it should not be counted as contracted revenue. We have incorporated some conversion delays into the guidance range, but further delays remain a risk.
+
+Taylor Brooks · Analyst: How durable is the margin improvement if infrastructure costs rise? Also, are you reducing investment to achieve those margins, or do you expect to keep spending on product development and customer capacity?
+
+Alex Rivera · CFO: Our margin plan relies on higher utilization and lower support effort per customer, not a reduction in product investment. We expect capital expenditures to remain near 6 percent of revenue next year. A substantial increase in cloud hosting prices would pressure the plan because some customer contracts have fixed pricing. We are negotiating capacity commitments, but we cannot eliminate that exposure.
+
+Sam Patel · Analyst: What should investors watch for in customer concentration and working capital? Does the cash balance mean all future growth can be funded without additional financing?
+
+Alex Rivera · CFO: Our five largest customers represented 24 percent of annual revenue. One large customer is moving from annual prepayment to quarterly billing, which could reduce operating cash flow even if recognized revenue is unchanged. We expect to fund the current operating plan internally, but acquisitions, capacity commitments or weaker collections could change that assessment. The cash balance is a snapshot, not a promise of future liquidity.
+
+Maya Chen · CEO: Our priorities are to convert qualified evaluations into paid deployments, improve infrastructure utilization and maintain product investment. We are encouraged by customer engagement while remaining attentive to slower procurement and billing changes. Analysts should make their own explicit assumptions about growth, margins, working capital and the required return. Thank you for joining this demonstration.

@@ -1,0 +1,127 @@
+{
+  "fixture": "Original fictional Aster Systems; generated reproducibility record, not an independent calculation test",
+  "inputHash": "b70750bb3b82bb3379577f4812d4fe66a5880c2d128086d0cf69c9a056d77628",
+  "result": {
+    "modelVersion": "fcff-roic-1.0.0",
+    "currency": "USD",
+    "enterpriseValue": "4074.29684042",
+    "equityValue": "4304.29684042",
+    "fairValuePerShare": "43.0429684",
+    "marketPrice": "34.5",
+    "upsidePercent": "24.76222726",
+    "pvExplicitCashFlows": "1081.09647035",
+    "pvTerminalValue": "2993.20037008",
+    "terminalValue": "4820.57912801",
+    "terminalValueShare": "0.73465447",
+    "terminalRevenue": "2313.87798145",
+    "terminalNopat": "433.85212152",
+    "terminalReinvestment": "72.30868692",
+    "terminalFcff": "361.5434346",
+    "projection": [
+      {
+        "year": 1,
+        "revenue": "1463.2",
+        "revenueGrowth": "0.18",
+        "ebit": "365.8",
+        "taxes": "91.45",
+        "nopat": "274.35",
+        "da": "58.528",
+        "capex": "87.792",
+        "nwc": "175.584",
+        "changeNwc": "26.784",
+        "fcff": "218.302",
+        "discountFactor": "0.90909091",
+        "presentValue": "198.45636364"
+      },
+      {
+        "year": 2,
+        "revenue": "1697.312",
+        "revenueGrowth": "0.16",
+        "ebit": "424.328",
+        "taxes": "106.082",
+        "nopat": "318.246",
+        "da": "67.89248",
+        "capex": "101.83872",
+        "nwc": "203.67744",
+        "changeNwc": "28.09344",
+        "fcff": "256.20632",
+        "discountFactor": "0.82644628",
+        "presentValue": "211.74076033"
+      },
+      {
+        "year": 3,
+        "revenue": "1917.96256",
+        "revenueGrowth": "0.13",
+        "ebit": "479.49064",
+        "taxes": "119.87266",
+        "nopat": "359.61798",
+        "da": "76.7185024",
+        "capex": "115.0777536",
+        "nwc": "230.1555072",
+        "changeNwc": "26.4780672",
+        "fcff": "294.7806616",
+        "discountFactor": "0.7513148",
+        "presentValue": "221.47307408"
+      },
+      {
+        "year": 4,
+        "revenue": "2109.758816",
+        "revenueGrowth": "0.1",
+        "ebit": "527.439704",
+        "taxes": "131.859926",
+        "nopat": "395.579778",
+        "da": "84.39035264",
+        "capex": "126.58552896",
+        "nwc": "253.17105792",
+        "changeNwc": "23.01555072",
+        "fcff": "330.36905096",
+        "discountFactor": "0.68301346",
+        "presentValue": "225.64650704"
+      },
+      {
+        "year": 5,
+        "revenue": "2257.44193312",
+        "revenueGrowth": "0.07",
+        "ebit": "564.36048328",
+        "taxes": "141.09012082",
+        "nopat": "423.27036246",
+        "da": "90.29767732",
+        "capex": "135.44651599",
+        "nwc": "270.89303197",
+        "changeNwc": "17.72197405",
+        "fcff": "360.39954974",
+        "discountFactor": "0.62092132",
+        "presentValue": "223.77976526"
+      }
+    ],
+    "comparables": {
+      "evEbitda": {
+        "multiple": "18",
+        "enterpriseValue": "6026.4",
+        "equityValue": "6256.4",
+        "fairValuePerShare": "62.564"
+      },
+      "pe": {
+        "multiple": "24",
+        "fairValuePerShare": "51.336"
+      }
+    },
+    "flags": [
+      {
+        "code": "NORMALIZED_WORKING_CAPITAL",
+        "severity": "info",
+        "message": "Opening operating working capital is normalized as historical revenue times the selected NWC/revenue ratio."
+      },
+      {
+        "code": "DILUTED_SHARE_PROXY",
+        "severity": "info",
+        "message": "Diluted shares are an analyst-selected equity denominator; a historical weighted-average count is a proxy, not a guaranteed current fully diluted count."
+      }
+    ]
+  },
+  "scenarioPrices": {
+    "bear": "31.53639655",
+    "base": "43.0429684",
+    "bull": "59.82730117"
+  }
+}
