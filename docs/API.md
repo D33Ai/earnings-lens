@@ -1,36 +1,62 @@
 # Application API
 
-Earnings Lens exposes a small same-origin API. Responses use JSON; money and rates in the valuation contract are **plain decimal strings**, never JavaScript numbers. The framework-independent calculation engine is also callable without HTTP.
+The API version is **`2.0.0`**, returned in `X-API-Version`. The deterministic financial model remains **`fcff-roic-1.0.0`**. Existing `/api/…` paths are retained. Financial amounts and rates are plain decimal strings; monetary amounts use USD millions and diluted shares use millions.
 
-## Trust boundaries
+## Identity, scope and transport
 
-Hosted authentication is supplied by Sites dispatch. Live AI calls, live SEC imports, and saved records require the dispatch-injected `oai-authenticated-user-id` header. The application does not accept an email address as proof of identity. A different hosting provider must replace this boundary with real authentication; never expose these handlers behind a proxy that forwards an arbitrary client-supplied identity header.
+Sites dispatch supplies a verified `oai-authenticated-user-id`. That header is not a portable authentication scheme: another host must validate sessions/JWTs, strip incoming identity headers and inject a verified principal. Identity is never accepted from the body as the acting user.
 
-Every POST requires an `Origin` equal to the request URL origin, including command-line API clients. API responses are `Cache-Control: no-store` and never echo upstream provider errors, API keys, or submitted transcripts. JSON requests are capped at 1,000,000 bytes, measured from the body even without a trustworthy `Content-Length`.
+Protected requests resolve an active workspace membership. Send optional `X-Workspace-ID: ws_<32 lowercase hex characters>` to select a workspace. Omit it for the caller's personal workspace. The header cannot grant a role. All POSTs require an `Origin` matching the request URL origin, including non-browser clients. JSON bodies are capped at 1,000,000 measured bytes.
 
-## Endpoints
+Responses have `Cache-Control: no-store`, `X-Request-ID`, `X-API-Version`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, an API-only restrictive content security policy and `Server-Timing`. The server generates request IDs and does not echo arbitrary upstream error text.
 
-| Method | Path | Purpose | Requires identity |
+## Routes
+
+| Method | Path | Purpose | Authorization |
 | --- | --- | --- | --- |
-| GET | `/api/health` | Liveness, model version, and configured mode | No |
-| GET | `/api/capabilities` | Explicit availability, models, and input limits | No |
-| POST | `/api/valuate` | Recalculate a deterministic valuation | No |
-| POST | `/api/analyze` | Run evidence analyst and skeptical reviewer | Yes |
-| POST | `/api/transcribe` | Transcribe an uploaded recording | Yes |
-| GET | `/api/sec?cik=1045810&asOf=2025-03-01` | Retrieve filing candidates with provenance | Yes |
-| POST | `/api/runs` | Save an immutable research snapshot | Yes |
-| GET | `/api/runs` | List the current user's latest 50 snapshots | Yes |
-| GET | `/api/runs?id=run_…` | Read and verify one owned snapshot | Yes |
+| GET | `/api/health` | Liveness and versions | Public API contract; hosting gate may still apply |
+| GET | `/api/ready` | Representative D1/schema readiness | Public API contract; hosting gate may still apply |
+| GET | `/api/capabilities` | Configuration, limits and role model | Public API contract; hosting gate may still apply |
+| POST | `/api/valuate` | Deterministic financial calculation | Same origin; no persistence |
+| GET/POST | `/api/workspaces` | List/current workspace or create shared workspace | Authenticated identity |
+| GET/POST | `/api/members` | List, grant, change or revoke membership | Workspace owner |
+| POST | `/api/analyze` | Bounded analyst/reviewer operation | `evidence:run`; idempotency key |
+| POST | `/api/transcribe` | Audio transcription operation | `evidence:run`; idempotency key |
+| GET | `/api/jobs` | List own executions or recover one result | Current workspace membership and original requester |
+| GET | `/api/sec` | Annual SEC filing candidates | `evidence:run` |
+| POST | `/api/runs` | Save server-calculated immutable research | `research:write` |
+| GET | `/api/runs` | List/read research in a workspace | `research:read` |
+| GET | `/api/governance?runId=…` | Current record workflow state/version | `research:read` |
+| POST | `/api/governance` | Submit, approve, reject or release | Action-specific role and independent-review rules |
+| GET | `/api/audit` | Paginated workspace events | `audit:read` |
 
-### Capability discovery
+Owners have every named permission, subject to the no-self-review rule. Analysts can read/write/submit research, run evidence operations and read audit. Reviewers can read/review research, run evidence operations and read audit. Viewers can read research/audit only. Owners alone can list member identities and manage membership.
 
-`GET /api/capabilities` reports `mode`, `aiConfigured`, `storageConfigured`, `liveAnalysisReady`, `secConfigured`, `requiresSignIn`, `authenticated`, `analysisModel`, `transcriptionModel`, `transcriptionTimestamps`, `transcriptionSpeakers`, `limits`, and `warnings`.
+### Health, readiness and capabilities
 
-`mode: "live"` means the required configuration is present; it is **not** a claim that the provider account has sufficient credit, model access, or a passing live integration test. `storageConfigured` means the binding exists; deployment migrations must still have succeeded. The default repository/demo works without an AI key.
+Health returns `status: "ok"`, `apiVersion`, `modelVersion` and configured `mode`. It does not contact upstream providers.
+
+Readiness probes `workspaces`, `execution_jobs` and `research_governance`. It returns 200 with `status: "ready"`/`database: "ready"`, or 503 with `status: "degraded"`/`database: "unavailable"`. `deterministicEngine: "available"`, `ai: "configured" | "unconfigured"` and `providerVerification: "configuration_only"` remain explicit. It is a representative schema/storage probe, not a full migration audit.
+
+Capabilities include `aiConfigured`, `storageConfigured`, `liveAnalysisReady`, `secConfigured`, `authenticated`, `architectureVersion`, `workspaceRoles`, `independentApprovalRequired`, `durableExecutions`, `executionMode: "synchronous_with_durable_ledger"`, model names and limits. `mode: "live"` means required configuration exists; it is not a successful live-provider test.
+
+### Workspaces and members
+
+`GET /api/workspaces` returns `{workspaces, currentWorkspace, userId}`. Each access object includes `id`, `name`, `personal`, `role`, `memberVersion` and named `permissions`. The personal workspace is provisioned lazily; existing previously unmapped records are adopted without rewriting their contents.
+
+`POST /api/workspaces` accepts `{"name":"D33 Research"}` and returns `{workspace}` with 201. Names are 1–80 characters. Each creator can own up to 25 shared workspaces.
+
+`GET /api/members` returns `{members, workspaceId}`. `POST /api/members` accepts:
+
+```json
+{"userId":"known-authenticated-subject","role":"reviewer"}
+```
+
+Allowed grants are `analyst`, `reviewer` and `viewer`; use `role: null` to revoke. The stable subject must belong to the actual intended collaborator. The API does not discover an account by email, notify a person or bypass host access controls. Owner reassignment/demotion is not supported. Active membership is capped at 100 per workspace. Revocation preserves an inactive membership/version so stale contexts cannot regain authority through a re-grant.
 
 ### Deterministic valuation
 
-Request:
+`POST /api/valuate` accepts:
 
 ```json
 {
@@ -65,84 +91,93 @@ Request:
 }
 ```
 
-Amounts are USD millions and shares are millions, making the valuation output dollars per share. Optional financial fields are `marketPrice`, `minorityInterest`, and `otherEquityClaims`; `marketPrice` is dollars per share. Market price is an analyst-supplied reference, not a quote service.
+Optional financial fields are `marketPrice`, `minorityInterest` and `otherEquityClaims`. `marketPrice` is dollars/share and is an analyst-supplied reference, not a live quote. The response includes `modelVersion`, `financialInputHash`, `valuation`, `fundamentals`, `scenarios`, `sensitivity` and `financialMutation: false`. The valuation contains annual projections, a valuation bridge, terminal concentration, separate multiples and flags. Unknown qualitative fields never change the model or financial fingerprint. [Methodology](METHODOLOGY.md) defines formulas and accepted ranges.
 
-Response includes `modelVersion`, `financialInputHash`, `valuation`, `fundamentals`, `scenarios`, `sensitivity`, and `financialMutation: false`. Valuation contains explicit yearly projections, the enterprise-to-equity bridge, terminal-value concentration, separate multiples cross-checks, and model flags. Unknown qualitative fields are excluded from the numerical model and its fingerprint.
+### Live-operation idempotency
+
+Both `/api/analyze` and `/api/transcribe` require `Idempotency-Key` containing 8–128 ASCII letters, digits, dots, underscores, colons or hyphens. Generate one key per intended operation. Retain it if the response is lost; never automatically generate a new key to retry a timeout.
+
+Keys are scoped by workspace, requesting user and operation. A matching successful request returns its persisted exact result with `execution.replayed: true`. Changed source/model/prompt configuration with the same key returns `IDEMPOTENCY_CONFLICT`. A current running record returns 409 `EXECUTION_IN_PROGRESS`, its job ID and `Retry-After: 5`. Failed or indeterminate records never automatically run again. A new key expresses a new attempt that may be charged.
+
+Accepted responses preserve their original analysis/transcription fields and add `execution` metadata: job ID, scope, operation, status, input/output hashes, request ID, timestamps/lease and `replayed`. Request fingerprints and provider results are separate from the deterministic financial fingerprint.
 
 ### Transcript analysis
 
-Request:
+`POST /api/analyze` accepts:
 
 ```json
 {
   "company": "Example Corp",
   "ticker": "EXMP",
   "segments": [
-    {
-      "id": "segment-001",
-      "speaker": "CFO",
-      "text": "Demand grew this quarter, but the backlog may not convert to revenue."
-    }
+    {"id":"segment-001","speaker":"CFO","text":"Demand grew this quarter, but the backlog may not convert to revenue."}
   ]
 }
 ```
 
-Each segment has a unique alphanumeric, underscore, or hyphen ID. `role`, `startSeconds`, and `endSeconds` are optional. The entire transcript is capped at 80,000 text characters and 600 segments; each segment is capped at 6,000 characters. Timestamps must be nonnegative finite seconds and may not be reversed.
+Segment IDs must be unique alphanumeric/underscore/hyphen values. Optional `role`, `startSeconds` and `endSeconds` are retained after validation. Transcript text is limited to 80,000 characters, 600 segments and 6,000 characters per segment. Timestamps are finite nonnegative seconds and cannot be reversed.
 
-The result contains:
+The result includes `analysis.summary`, reviewed `analysis.insights[]`, suggested `analysis.questions[]`, `provenance`, `financialMutation: false` and `execution`. Categories are `growth`, `margin`, `capital`, `risk` and `guidance`; review states are `supported`, `qualified` and `unsupported`. Exact quotes must match their cited segment. The displayed summary is assembled from accepted/qualified findings. Unsupported observations remain available as rejected evidence.
 
-- `analysis.summary`: assembled from reviewed, non-rejected findings.
-- `analysis.insights[]`: ID, category, direction, title, interpretation, exact quote citations, and reviewer status/reason.
-- `analysis.questions[]`: open diligence questions; these remain proposed questions, not verified findings.
-- `provenance`: transcript hash, output hash, prompt version, generation time, provider response IDs, actual model identifiers, and usage metadata.
-- `financialMutation: false`.
-
-Allowed categories are `growth`, `margin`, `capital`, `risk`, and `guidance`. Reviewer statuses are `supported`, `qualified`, and `unsupported`. Unsupported insights remain visible as rejected findings and are excluded from the displayed summary. A supported finding means the interpretation is supported **by that transcript**, not that management's underlying claim is objectively true.
-
-There are exactly two provider calls in a successful analysis. The first output must pass schema and verbatim-quote validation before the reviewer is called. The reviewer must return one decision for every extracted insight. Missing citations, mismatched quotes, unknown fields, incomplete results, and provider refusals fail closed. No tool grants either role access to financial-model mutation, browsing, shell execution, or storage writes.
+A successful operation has two provider calls. The first output must pass validation before the second is made. The reviewer must cover each insight once. The agents have no valuation-write, shell, browser or storage tools. Provenance includes prompt/source/output fingerprints, actual model and response IDs, usage and generation time. A supported observation is supported by the transcript, not independently established as true.
 
 ### Audio transcription
 
-Send `multipart/form-data` with one file field named `audio`. Supported filename extensions are FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG, WAV, and WebM. Actual file bytes must be between 1 and 25,000,000. The provider still validates whether the file contains supported decodable audio; the extension check is not a media decoder.
+`POST /api/transcribe` accepts `multipart/form-data` with file field `audio` and the idempotency header. Files must be 1–25,000,000 bytes with a supported FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG, WAV or WebM filename extension. The provider validates actual decodability; the extension is not a decoder.
 
-The default `gpt-transcribe` response supplies text. The application splits text into stable evidence segments and labels the speaker `Unassigned speaker`; it does not fabricate timestamps or diarization. Optional compatibility mode `whisper-1` requests provider-generated segment timestamps, without claiming speaker recognition. That model is deprecated and its documented shutdown date is February 26, 2027.
+The response contains `text`, evidence `segments`, `provenance` and `execution`. The default `gpt-transcribe` path does not invent timestamps or diarization; segment speakers are `Unassigned speaker`. Optional `whisper-1` compatibility mode requests provider-generated timestamps, without speaker recognition. Its documented shutdown is February 26, 2027. Provider adapters use a 55-second deadline, and long recordings may need shortening or a text transcript.
 
-The response includes `text`, `segments`, and source/model/hash provenance. Uploaded audio is sent to OpenAI and is **not retained by this application**. Review numbers, speaker identity, names, and negations against the recording. Files or requests that cannot finish within the 55-second provider window must be shortened, compressed, or replaced with an existing transcript. There is no background job queue in this release.
+Uploaded audio bytes are forwarded and not retained by this application. Transcription output is retained in the private execution record. The ledger is synchronous outcome tracking, not a background transcription queue.
+
+### Recovering execution results
+
+`GET /api/jobs?limit=20&cursor=…` returns `{jobs, nextCursor}`; limits range from 1 to 50. `GET /api/jobs?id=job_<32 lowercase hex characters>` returns `{job, result, integrityVerified}`. Results are returned only for succeeded records with a verified persisted content hash; other states return `result: null`.
+
+Reads require the currently authenticated requester and selected workspace. A second member cannot read another user's private execution. Running records past their 180-second lease become `indeterminate` when accessed. There is no delete, reset, lease-reclaim or automatic retry endpoint. No full analysis input or audio bytes are stored in the ledger, but outputs can include sensitive quotes and transcript text.
 
 ### SEC filing candidates
 
-`cik` must contain 1–10 decimal digits. Fetches go only to a constructed `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json` URL; arbitrary URLs and redirects are not accepted. `asOf` defaults to the current UTC calendar date and must be an ISO calendar date.
+`GET /api/sec?cik=1045810&asOf=2025-03-01` constructs a fixed-host Company Facts URL. CIK is 1–10 decimal digits; redirects and arbitrary URLs are rejected. The cutoff defaults to the current UTC date. Annual duration candidates must cover 330–400 days, be 10-K/10-K/A facts and have been filed by the cutoff. Instant balances remain separate.
 
-The response contains `candidates[]`, company identity, filing cutoff, source URL, fetch time, raw-source SHA-256, and review warnings. Each candidate carries the metric, XBRL tag, exact normalized decimal, unit, start/end dates, filing date, accession, and filing directory URL. Annual duration candidates must cover 330–400 days and come from a 10-K or 10-K/A filed by the cutoff. Instant balances are identified separately. Foreign issuers without standard US-GAAP facts are rejected rather than treated as comparable data.
+Results retain metric, tag, value/unit, period, filing date, accession, source URL, fetch time and raw-source hash. `autoApplied: false` requires reconciliation of amendments, taxonomy scope, overlapping balances and share definitions. The filed-by filter is not a complete point-in-time data warehouse. Live SEC requests need a real identifying `SEC_USER_AGENT` and D1.
 
-The adapter never silently picks a restatement or combines conflicting concepts. It returns `autoApplied: false`; the analyst must reconcile period, accession, concept scope, debt components, cash/investment overlap, and current diluted shares. The filed-by filter is not a complete historical point-in-time data guarantee.
+### Immutable research records and provenance
 
-### Immutable research records
+`POST /api/runs` accepts `financials` and `assumptions` plus optional `notes` (10,000 characters), `transcript`, `sourceReferences`, `qualitative`, `qualitativeProvenance` or `qualitativeExecutionId`. The server revalidates/recalculates the financial result; any submitted target price is ignored. New snapshots use `schemaVersion: "research-record-v2"` and begin as drafts. Identical content by the same author in the same workspace returns the existing record and its current workflow state; saving cannot reset approval or rejection.
 
-POST `/api/runs` accepts the same `financials` and `assumptions` as `/api/valuate`, plus optional `notes` (10,000 characters), `transcript` (the analysis request shape), and `qualitative` (JSON object).
+`sourceReferences` permits up to 40 descriptors with `id`, `title`, `kind`, `section`, optional HTTPS URL and up to 60 `fields`. Non-imported built-in descriptors require ISO `publishedAt` and `accessedAt`; imported descriptors may omit them. URL credentials and active/non-HTTPS schemes are rejected. Source contents are not fetched/verified during save. The transcript's company/ticker must match the financial input; this does not verify the actual voice in an audio recording.
 
-Optional `sourceReferences` retains up to 40 analyst-submitted descriptors. Each has `id`, `title`, `kind`, `section`, optional HTTPS `url`, and `fields` (up to 60 names). Built-in `filing`, `synthetic`, and `assumption` descriptors also require ISO `publishedAt` and `accessedAt` dates. `kind: "imported"` permits missing dates and fields, so the application does not invent provenance for an uploaded record. Credential-bearing and non-HTTPS links are rejected. References enter the research content hash but do not change the financial fingerprint; their source contents are not fetched or verified by the save endpoint.
+For a live result, pass `qualitativeExecutionId` identifying the caller's succeeded analysis in this workspace. The server fetches that stored result, verifies output integrity and matches the transcript/source hash. It labels `provenanceStatus: "server_recorded_execution"` and `producerAttested: true`. This attests an application-recorded execution and attachment consistency, **not factual truth, an external cryptographic signature or financial approval**. Client-supplied qualitative content is not used to replace the server result in this path.
 
-The transcript's company and ticker must match the financial record. This validates the analyst-supplied identifiers, not the actual identity of a voice in uploaded audio. Omit `qualitative` or use `null` when no analysis is attached.
+Without an execution ID, qualitative attachments remain `client_submitted_attachment` with `acceptedAsVerifiedAiOutput: false`. Optional provenance hashes are checked against the attachments; matching them does not attest the producer. Omit `qualitative` or use `null` when absent.
 
-To retain AI metadata, pass `qualitative: {origin, analysis, provenance, changesFinancialInputs: false}` using the exact `analysis` and `provenance` returned by `/api/analyze`. Alternatively, pass the analysis object directly as `qualitative` and its metadata separately as `qualitativeProvenance`. When metadata is supplied, the server checks `sourceHash` against the attached transcript and `outputHash` against the attached analysis. A stale or modified attachment is rejected. Matching hashes establish attachment consistency only; the record explicitly retains `producerAttested: false` and client-submitted metadata status.
+The save response includes `id`, `workspaceId`, `createdAt`, `contentHash`, `duplicate` and `governance`. `GET /api/runs` returns `{runs, nextCursor, workspaceId}`; `limit` defaults to 25 and caps at 100. `GET /api/runs?id=run_<32 lowercase hex characters>` verifies and returns the immutable snapshot with governance. IDs derive from workspace, author and content. No snapshot update/delete endpoint exists.
 
-The server normalizes inputs, reruns the valuation, and calculates the financial fingerprint; it ignores a submitted `valuation` or target price. Submitted qualitative attachments are explicitly labeled `client_submitted_attachment` and `acceptedAsVerifiedAiOutput: false`. This release does not cryptographically attest that a client attachment came from the earlier live agent endpoint.
+### Independent approval and release
 
-Canonical content is hashed and the ID is derived from the owner plus content hash. Repeating the same content for the same owner returns the existing record. A run and its audit event are inserted in one D1 batch. There is no update/delete API. Read access checks both ID and owner; payload integrity is verified before the snapshot is returned. The digest detects accidental or unilateral content changes, but a database administrator capable of changing both payload and hash can defeat this check. It is not an externally anchored tamper-proof ledger.
+`GET /api/governance?runId=…` returns `{governance}` with `runId`, `workspaceId`, `authorId`, `state`, `version`, `contentHash`, `approvedContentHash`, `reviewedBy` and `updatedAt`.
 
-## Errors and limits
+`POST /api/governance` accepts:
 
-Errors are shaped as `{"error":{"code":"CODE","message":"Human-readable explanation"}}`. Common statuses are 400 for invalid inputs, 401 for missing identity, 403 for origin mismatch, 413 for size limits, 422 for rejected evidence, 429 for quota exhaustion, 502 for upstream failures, 503 for absent configuration, and 504 for provider timeout.
+```json
+{"runId":"run_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","action":"approve","expectedVersion":2,"note":"Reviewed source reconciliation and explicit assumptions."}
+```
 
-Provider call reservations are atomic D1 upserts: 12 calls per user per UTC day and 48 per deployment per UTC day. One transcription reserves one call; one analysis reserves two. Failed attempts consume their reservations; there are no automatic paid retries. These are request-count ceilings, not dollar or audio-duration billing limits. SEC imports have a shared two-request/second limit and a per-user 100/day limit. Multiple independently deployed databases do not share these counters.
+| Action | State change | Required actor |
+| --- | --- | --- |
+| `submit` | `draft → in_review` | Author with submit permission, or owner |
+| `approve` | `in_review → approved` | Reviewer/owner distinct from author |
+| `reject` | `in_review → rejected` | Reviewer/owner distinct from author; nonempty note |
+| `release` | `approved → released` | Owner; approval must match exact content hash |
 
-## Primary API references
+`expectedVersion` is a positive integer matching current state. A stale request returns 409. Notes are at most 2,000 characters. A rejected record is terminal; revised content creates a new draft. Approval is a historical event and is not retroactively invalidated by a later membership revocation. Release is internal governance and does not publish externally.
 
-- [OpenAI Responses creation and Structured Outputs](https://developers.openai.com/api/reference/resources/responses/methods/create)
-- [OpenAI recorded speech transcription](https://developers.openai.com/api/docs/guides/speech-to-text)
-- [GPT-5 mini model documentation](https://developers.openai.com/api/docs/models/gpt-5-mini)
-- [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
-- [SEC fair access requirements](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data)
+`GET /api/audit?limit=25&cursor=…` returns `{events, nextCursor}` with workspace-scoped actors, actions, target IDs, bounded event details and timestamps. All active roles may read audit. Mutation and corresponding audit event are committed together. Audit integrity is application-level; a privileged database administrator remains outside that guarantee.
 
-Interfaces checked December 7, 2026. Live provider execution requires a configured account and is separate from the offline contract and boundary tests.
+## Errors and quotas
+
+Errors have `{"error":{"code":"CODE","message":"Explanation","requestId":"…"}}` and may include `jobId`. Common statuses are 400 invalid input, 401 missing identity, 403 denied role/origin, 404 inaccessible/not-found record, 409 stale/conflicting/uncertain state, 413 size limit, 422 rejected evidence, 429 quota, 502 upstream/uncertain provider failure, 503 configuration/storage readiness and 504 timeout where applicable. Use the stable code and request ID; do not parse the explanatory prose.
+
+Daily paid-call reservations are 12/user, 24/workspace and 48/deployment, on UTC boundaries. One transcription reserves one call; analysis reserves two. Failed attempts retain reservations. New durable execution records are separately capped at 60/user and 500/deployment/day; committed-result replay remains available after the cap. These are count/storage controls, not dollar limits. SEC allows two/deployment/fixed-second bucket and 100/user/day. See [operations](OPERATIONS.md) for conservative partial reservations, fixed-bucket bursts and recovery behavior.
+
+Primary contracts: [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create), [speech transcription](https://developers.openai.com/api/docs/guides/speech-to-text), [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces), [SEC fair access](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data).

@@ -15,12 +15,13 @@ export async function reserveQuota(database: D1Database, key: string, units: num
   if (!row) throw new ApiError(429, 'DAILY_BUDGET_EXHAUSTED', 'The request limit for this time window has been reached. No provider request was made.');
 }
 
-export async function reserveProviderBudget(database: D1Database, ownerId: string, calls: 1 | 2): Promise<void> {
+export async function reserveProviderBudget(database: D1Database, ownerId: string, calls: 1 | 2, workspaceId?: string): Promise<void> {
   const day = new Date().toISOString().slice(0, 10);
   const ownerHash = await sha256(ownerId);
   // Reserve first; failures consume the reservation. No automatic retries or
   // optimistic refunds that could exceed the ceiling under concurrency.
   await reserveQuota(database, `provider:${day}:${ownerHash}`, calls, 12);
+  if (workspaceId) await reserveQuota(database, `provider:${day}:workspace:${workspaceId}`, calls, 24);
   // Check the user's capacity first so an already-exhausted user cannot drain
   // everyone else's global reservation pool by repeatedly retrying.
   await reserveQuota(database, `provider:${day}:global`, calls, 48);

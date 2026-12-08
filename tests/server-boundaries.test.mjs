@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { testDatabase } from './helpers/d1.mjs';
 import { ApiError, assertSameOrigin, canonicalJson, readBoundedBytes, requireUser, sha256 } from '../src/server/http.ts';
 import { validateTranscript, validateExtraction, validateReview } from '../src/server/transcript.ts';
 import { analyzeTranscript, OpenAIResponsesProvider } from '../src/server/agents.ts';
@@ -20,30 +20,7 @@ function request(path, body, owner = undefined) {
   return new Request(`https://example.test${path}`, { method: 'POST', headers: { Origin: 'https://example.test', 'Content-Type': 'application/json', ...(owner ? { 'oai-authenticated-user-id': owner } : {}) }, body: JSON.stringify(body) });
 }
 
-// Test the actual SQL through SQLite, with a thin D1 result-shape adapter.
-function database() {
-  const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec('CREATE TABLE usage_budgets(bucket_key TEXT PRIMARY KEY, usage_count INTEGER NOT NULL, updated_at TEXT NOT NULL); CREATE TABLE research_runs(id TEXT PRIMARY KEY,owner_id TEXT,company TEXT,ticker TEXT,model_version TEXT,input_hash TEXT,content_hash TEXT,payload_json TEXT,created_at TEXT); CREATE TABLE audit_events(id TEXT PRIMARY KEY,owner_id TEXT,run_id TEXT,action TEXT,content_hash TEXT,event_hash TEXT,created_at TEXT);');
-  const db = {
-    sqlite,
-    prepare(sql) {
-      const statement = sqlite.prepare(sql);
-      const wrapper = values => ({
-        bind(...next) { return wrapper(next); },
-        async first() { return statement.get(...values) ?? null; },
-        async all() { return { results: statement.all(...values) }; },
-        async run() { return statement.run(...values); },
-      });
-      return wrapper([]);
-    },
-    async batch(statements) {
-      sqlite.exec('BEGIN');
-      try { const results = []; for (const statement of statements) results.push(await statement.run()); sqlite.exec('COMMIT'); return results; }
-      catch (error) { sqlite.exec('ROLLBACK'); throw error; }
-    },
-  };
-  return db;
-}
+const database = testDatabase;
 
 test('API identity requires the trusted stable user ID, not an email', () => {
   assert.throws(() => requireUser(new Request('https://example.test', { headers: { 'oai-authenticated-user-email': 'any@example.test' } })), error => error.status === 401);

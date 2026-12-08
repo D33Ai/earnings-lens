@@ -80,7 +80,7 @@ b70750bb3b82bb3379577f4812d4fe66a5880c2d128086d0cf69c9a056d77628
 
 The base value is `43.0429684` dollars per share. Trailing display zeros do not change the value.
 
-If durable storage is configured and the user is authenticated, save a research snapshot. The server independently recalculates the valuation and stores an owner-isolated record. A saved qualitative attachment is marked as client-submitted; the application does not pretend that an arbitrary attachment is provider-attested.
+If durable storage is configured and the user is authenticated, save a research snapshot. The server independently recalculates the valuation and stores an immutable draft in the selected workspace. A normal uploaded qualitative attachment remains client-submitted. An attached completed analysis execution is fetched from the caller's durable server record and checked against the transcript; this verifies application provenance, not the truth of its conclusions.
 
 ## 6. Switch to a real historical issuer
 
@@ -94,17 +94,32 @@ Open **Integrations & status**. An absent credential is shown as absent, not hid
 
 Once configured, upload authorized audio or a text transcript, review the text, and run the qualitative analysis. The workflow calls an evidence analyst, mechanically checks its source quotes, and asks a skeptical reviewer to assess every insight. It returns execution provenance and leaves numerical assumptions unchanged.
 
+The live operation also receives a durable execution ID. Repeating the same intended request uses its existing idempotency key and returns a committed result without another paid call. A running or uncertain outcome is shown explicitly. Inspect execution history before enabling an intentional new attempt; a new key can incur a new charge.
+
 This release has not claimed a successful paid-provider execution. Offline tests exercise those adapters with controlled fixtures. A live acceptance run should use a small authorized recording and inspect names, numbers, negations, source quotes, reviewer outcomes and provider metadata. Long recordings may exceed the synchronous processing window; there is no background job queue in this release.
+
+## 8. Inspect workspace controls and independent approval
+
+Open **Evidence & audit** with an authenticated workspace. Save the current research as a draft and inspect its server-calculated hash and workflow version. Submit it for review. The author cannot approve their own record, even as the workspace owner.
+
+To complete the workflow, use a second authenticated identity with hosting access and reviewer membership in the same workspace. The reviewer inspects the immutable snapshot and approves or rejects it. Rejection requires a note; revision creates a new snapshot. An owner can release the exact approved content. Release records an internal governance decision; it does not publish the research publicly.
+
+Inspect the workspace audit events and the current role. A viewer can read research and audit without gaining a write or paid-analysis capability. A stale workflow version must be refreshed before another transition. Membership changes are enforced on the server, not only by hiding buttons.
+
+This two-identity flow can be demonstrated through the [documented API](API.md) and is exercised by the HTTP/SQL integration tests. It needs no model-provider call when using the synthetic financial fixture.
 
 ## A concise demonstration for an interviewer
 
 Show the initial $43.04 Aster result, trace the procurement insight to its exact source, and point out that the number has not moved. Change WACC explicitly and show the new calculation and fingerprint. Restore the input, replay the same result, then open the source-backed NVIDIA example and its filing dates.
 
-That sequence demonstrates the product's central engineering contribution: AI helps interpret evidence while a separately testable financial engine owns the arithmetic.
+Then show the workspace roles, immutable draft/review lifecycle, exact-content approval and execution history. Explain what happens if a client loses a paid-provider response: the same key recovers a committed result, and an uncertain operation is not retried automatically.
+
+That sequence demonstrates the product's central engineering contribution: AI helps interpret evidence, a separately testable engine owns the arithmetic, and explicit access, approval and execution controls govern the research process.
 
 ## Verification commands
 
 ```bash
+npm run architecture:check
 npm test
 npm run typecheck
 npm run demo:replay

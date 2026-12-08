@@ -1,4 +1,6 @@
 import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
+export * from './research-schema';
+export * from './execution-schema';
 
 export const researchRuns = sqliteTable('research_runs', {
   id: text('id').primaryKey(),

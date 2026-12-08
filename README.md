@@ -4,11 +4,14 @@
 
 **An end-to-end equity research platform by D33 AI. Built by Kellar A. Moore.**
 
+[![Verify research pipeline](https://github.com/D33Ai/earnings-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/D33Ai/earnings-lens/actions/workflows/ci.yml)
+[![Security analysis](https://github.com/D33Ai/earnings-lens/actions/workflows/security.yml/badge.svg)](https://github.com/D33Ai/earnings-lens/actions/workflows/security.yml)
+
 Earnings Lens turns a financial snapshot and an earnings call into a reviewable research record. A fixed-point valuation engine calculates the numbers. Bounded AI agents interpret the call, cite their evidence, and challenge each other's conclusions. Qualitative output cannot silently change a model input or a price estimate.
 
-This is a working research prototype with enterprise-oriented application boundaries: typed contracts, isolated calculation logic, source provenance, server-side access checks, durable snapshots, request budgets, meaningful tests and deployment configuration. It does not claim institutional certification or a completed live-provider acceptance test.
+The platform implements a modular enterprise architecture: pure financial and policy domains, application use cases with injected ports, scoped persistence adapters, workspace RBAC, independent research approval, durable idempotent AI execution and operational telemetry. CI enforces those boundaries and tests their failure modes. This is a deployable reference implementation; institutional certification, independent security assessment and live-provider acceptance are separate requirements.
 
-[Explore the methodology](docs/METHODOLOGY.md) · [Walk through the demo](docs/DEMO_WALKTHROUGH.md) · [Read the architecture](docs/ARCHITECTURE.md) · [Review the API](docs/API.md)
+[Architecture](docs/ARCHITECTURE.md) · [Methodology](docs/METHODOLOGY.md) · [Demo walkthrough](docs/DEMO_WALKTHROUGH.md) · [API](docs/API.md) · [Validation](docs/VALIDATION.md)
 
 ![Earnings Lens research workspace](docs/assets/overview.webp)
 
@@ -30,10 +33,27 @@ Earnings Lens makes those boundaries visible. Financial facts and explicit assum
 | Bounded AI analysis | Evidence analyst followed by skeptical reviewer, using structured Responses API calls and exact-quote validation |
 | Source review | Dated historical filing example plus a server-side SEC Company Facts candidate adapter; no silent approval of ambiguous facts |
 | Reproduction | Decimal-string inputs, versioned formulas, SHA-256 fingerprints, JSON replay and research-report export |
-| Durable records | Server-recalculated, owner-isolated D1 snapshots with content checks and audit events |
-| Cost/failure boundaries | Authenticated live operations, bounded uploads, atomic provider request quotas, timeouts and explicit error states |
+| Workspace authorization | Owner, analyst, reviewer and viewer roles; stored active membership; tenant-scoped queries and guarded writes |
+| Research governance | Immutable draft → review → approval/rejection → owner release, independent reviewer, exact-content approval and version checks |
+| Durable records | Server-recalculated D1 snapshots, legacy-record adoption, verified content hashes and atomic audit events |
+| Durable AI operations | Scoped idempotency keys, atomic execution claims, persisted-result replay and explicit uncertain outcomes |
+| Cost/failure boundaries | Bounded inputs, user/workspace/deployment request quotas, attempt caps, deadlines and no automatic paid retries |
+| Delivery controls | AST-enforced architecture, meaningful domain/SQL/integration tests, CodeQL, dependency review and a CI-generated dependency inventory |
 
 **The offline demo requires no API key.** Live transcription and agent calls require server-side OpenAI configuration, an authenticated deployment and D1. The adapters are implemented and tested with controlled provider fixtures; no successful paid provider run is claimed in this release. Demo insights are explicitly authored examples.
+
+## Architecture you can inspect
+
+| Boundary | Implementation | Failure it prevents |
+| --- | --- | --- |
+| Financial calculation | Versioned fixed-point domain with no provider, clock or random input | A different model response silently changing a target price |
+| Application orchestration | Research, valuation, evidence and execution services consume explicit ports | Business rules coupled to HTTP, SQL or one model provider |
+| Workspace scope | D1 membership and permissions, rechecked at guarded writes | A client-selected role or stale membership authorizing a write |
+| Independent review | Author cannot approve their own snapshot; release binds to its approved hash | Self-approval or approval accidentally applied to changed research |
+| Execution recovery | Atomic claim, fingerprint matching, canonical result persistence, no automatic lease reclamation | A lost HTTP response causing another paid model call |
+| Delivery | Architecture gate, adverse-path SQL tests, replay, build and security workflows | Documented boundaries drifting away from actual code |
+
+The deployment is a modular monolith on Cloudflare Workers/D1. AI execution remains synchronous; durable records recover committed results and expose uncertain outcomes. There is no background queue or exactly-once external-provider claim. [Architecture decisions](docs/adr/001-modular-monolith.md) explain these choices; the [threat model](docs/THREAT_MODEL.md) names their limits.
 
 ## Run locally
 
@@ -47,6 +67,7 @@ npm run dev
 Open the local URL printed by the development server. The synthetic research workspace and deterministic calculations run without provider credentials.
 
 ```bash
+npm run architecture:check
 npm test
 npm run typecheck
 npm run demo:replay
@@ -55,7 +76,7 @@ npm run build
 
 `demo:replay` recalculates the committed Aster example. Tests exercise financial invariants and server boundaries without paid model requests. Type checking and a build are separate checks; passing them does not establish financial forecast accuracy or live model quality.
 
-The hosted runtime is React 19 and TypeScript on Vinext/Cloudflare Workers, with Drizzle-managed D1 tables. See [operations](docs/OPERATIONS.md) for storage migrations, model configuration, request limits and deployment prerequisites. The public repository is independent of the hosted research workspace, which remains owner-private.
+The hosted runtime is React 19 and TypeScript on Vinext/Cloudflare Workers, with Drizzle-managed D1 tables. API/application architecture version `2.0.0` is separate from financial model version `fcff-roic-1.0.0`. See [operations](docs/OPERATIONS.md) for migrations, identity configuration, limits and recovery. Public source is independent of the hosted research workspace's access policy.
 
 ## Two honest examples
 
@@ -97,19 +118,24 @@ Transcription and model reasoning remain probabilistic. Their frozen outputs can
 | Path | Responsibility |
 | --- | --- |
 | `src/core/` | Pure decimal arithmetic, financial validation, valuation and fingerprints |
-| `src/server/` | Transcript/quote validation, bounded agents, transcription, SEC candidates, HTTP and storage controls |
+| `src/domain/` | Pure evidence validation, access policy, workflow states and execution contracts |
+| `src/application/` | Valuation, evidence, research and execution use cases with abstract ports |
+| `src/infrastructure/` | D1 repository implementations, HTTP/provider adapters and runtime primitives |
+| `src/server/` | HTTP boundaries, request context, identity adaptation and dependency composition |
 | `src/data/` | Original synthetic fixtures, historical financial facts and replay inputs |
 | `components/research-workspace.tsx` | Analyst-facing workspace |
 | `app/api/` | Thin HTTP route adapters |
 | `db/` and `drizzle/` | D1 schema and migrations |
-| `tests/` | Financial and server-boundary tests |
-| `docs/` | Methodology, data provenance, architecture, API, operations and demo walkthrough |
+| `tests/` | Financial, authorization, SQL, execution, HTTP and architecture-gate tests |
+| `scripts/check-architecture.mjs` | AST-based import/effect and browser/server boundary checks |
+| `.github/` | CI, security analysis, dependency review and update configuration |
+| `docs/` | Architecture decisions, threat model, methodology, provenance, API, operations and validation |
 
 ## Engineering scope
 
-This project demonstrates the full delivery path: identify a financial research problem, integrate data and model services, isolate numerical logic, enforce evidence and authorization boundaries, test failure cases, and package a deployable application.
+This project demonstrates the full delivery path: define the financial research problem, integrate evidence and model services, isolate numerical logic, implement tenant and review policies, persist recoverable operations, test adverse conditions, and publish a deployable application with an inspectable engineering record.
 
-Before exposing a self-hosted backend publicly, replace the Sites identity contract with verified sessions or JWT validation at a trusted gateway. Arbitrary inbound identity headers are not authentication. See [architecture](docs/ARCHITECTURE.md) and [operations](docs/OPERATIONS.md) for the precise trust boundary and remaining production work.
+Before exposing a self-hosted backend publicly, supply verified sessions or JWT validation at a trusted gateway. Arbitrary inbound identity headers are not authentication. The application implements workspace RBAC and independent approval; SAML/OIDC federation, SCIM, external audit anchoring, operational backup/restore exercises and independent security assessment remain deployment work. See [operations](docs/OPERATIONS.md) and [SECURITY.md](SECURITY.md).
 
 There is no automated trading, live price feed, proprietary transcript subscription, institutional approval certification or claim of financial outperformance.
 
